@@ -5,7 +5,18 @@ CATALOG = [
     ("Молоко", 40, 70), ("Хлеб", 25, 45), ("Яблоко", 15, 30),
     ("Сок", 50, 90), ("Сыр", 90, 150), ("Шоколад", 60, 110),
 ]
+# Product numbers are local to a shop. Slot 6 is its signature item.
+SPECIAL = len(CATALOG)
+SPECIALS = {
+    1: ("Водка", 240, 360),
+    2: ("Кофе", 55, 130),
+    3: ("Мороженое", 45, 95),
+}
+# Positions in a repeating sequence of ten requests and units per request.
+DEMAND = {1: {2: 1}, 2: {0: 1, 3: 2, 6: 1}, 3: {0: 2, 5: 3}}
+
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS shop_visits(shop INTEGER PRIMARY KEY, count INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS business(
  id INTEGER PRIMARY KEY CHECK(id=1), cash INTEGER CHECK(cash>=0), day INTEGER,
  stage INTEGER, visits INTEGER DEFAULT 0);
@@ -35,16 +46,18 @@ def transaction(path, write=True):
 
 
 def open_shop(db, shop):
-    db.executemany("INSERT INTO goods(shop,product,name,cost,price) VALUES(?,?,?,?,?)",
-                   [(shop, i, *row) for i, row in enumerate(CATALOG)])
+    db.execute("INSERT OR IGNORE INTO shop_visits(shop) VALUES(?)", (shop,))
+    db.executemany("""INSERT INTO goods(shop,product,name,cost,price) VALUES(?,?,?,?,?)
+                      ON CONFLICT(shop,product) DO NOTHING""",
+                   [(shop, i, *row) for i, row in enumerate([*CATALOG, SPECIALS[shop]])])
 
 
 def initialize(path):
     with transaction(path) as db:
         db.executescript(SCHEMA)
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT 1 FROM goods").fetchone():
-            open_shop(db, 1)
+        for shop in range(1, business(db)["stage"] + 1):
+            open_shop(db, shop)
 
 
 def business(db):
@@ -172,9 +185,15 @@ def simulate(db, days):
     missed = sold = 0
     for i in range(days):
         for shop in range(1, before["stage"] + 1):
+            milk_left = 2 if i < 3 else 20
             for j in range(40):
-                product = 0 if j < (2 if i < 3 else 20) else rng.randrange(1, len(CATALOG))
-                qty = rng.randint(1, 3)
+                if j % 10 in DEMAND[shop]:
+                    product, qty = SPECIAL, DEMAND[shop][j % 10]
+                else:
+                    product = 0 if milk_left else rng.randrange(1, len(CATALOG))
+                    if product == 0:
+                        milk_left -= 1
+                    qty = rng.randint(1, 3)
                 request(db, shop, product, qty)
                 goods = item(db, shop, product)
                 if goods["stock"] < qty:
@@ -206,8 +225,13 @@ def play(db, action, shop=1, product=0, qty=1, threshold=None):
     if action == "invite":
         if db.execute("SELECT 1 FROM visitors WHERE shop=?", (shop,)).fetchone():
             raise ValueError("Покупатель уже ждёт")
-        number = state["visits"]
-        request(db, shop, (0,0,1,2,0,3,4,5)[number % 8], (2,1,1)[number % 3])
+        number = db.execute("SELECT count FROM shop_visits WHERE shop=?", (shop,)).fetchone()[0]
+        position = number % 10
+        if position in DEMAND[shop]:
+            request(db, shop, SPECIAL, DEMAND[shop][position])
+        else:
+            request(db, shop, (0,0,1,2,0,3,4,5)[number % 8], (2,1,1)[number % 3])
+        db.execute("UPDATE shop_visits SET count=count+1 WHERE shop=?", (shop,))
         db.execute("UPDATE business SET visits=visits+1")
         return "Покупатель у прилавка"
     if action == "sale":

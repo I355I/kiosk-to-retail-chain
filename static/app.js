@@ -1,6 +1,12 @@
 const $ = id => document.getElementById(id)
 const names = ['', 'Ларёк у дома', 'Магазин в центре', 'Точка в парке']
 const stages = ['', 'Ларёк', 'Магазин', 'Сеть']
+const specialties = {
+ 1:{icon:9, hint:'1 из 10 покупателей · по 1 бутылке', lot:2},
+ 2:{icon:10, hint:'3 из 10 покупателей · 1–2 стакана', lot:4},
+ 3:{icon:11, hint:'2 из 10 покупателей · 2–3 порции', lot:5}
+}
+const productIcon = g => icon(g.product===6?specialties[g.shop].icon:g.product)
 const kinds = {buy:'Закупка', sale:'Продажа', auto:'Автозаказ', withdraw:'Вывод'}
 const money = n => n.toLocaleString('ru-RU')+' ₽'
 const signed = n => (n>0?'+':'')+n
@@ -54,14 +60,18 @@ async function refresh(change=false){
  button('withdraw','Вывести')+`<div class="day">☀ &nbsp; День ${day}</div>`
  $('location').innerHTML=stage===1?'<b>● &nbsp;Ларёк у дома</b>':`<select id="shop" aria-label="Текущая точка">${options(names.slice(0,stage+1)).replace('<option value="0"></option>','')}</select>`
  if($('shop'))$('shop').value=shop
- drawStreet(shop,!!visitor,Number(sessionStorage.getItem('visitor-'+shop)))
+ const theme=specialties[shop], special=goods[6]
+ drawStreet(shop,!!visitor,Number(sessionStorage.getItem('visitor-'+shop)),theme.icon)
+ $('special').innerHTML=`${productIcon(special)}<div class="grow"><b>${special.name} · ${special.stock} шт.</b>
+ <small>Только здесь · ${theme.hint}</small></div>
+ ${button('buy','+ Закупить · '+money(special.cost),'','data-id="6"')}`
  $('progress').innerHTML=`<div><small>Этап ${stage} из 3</small><h2>${stages[stage]}</h2></div>`+
  (goal?`<div class="grow"><div class="split"><b>До открытия ${stage===1?'магазина':'сети'}</b><b>${sales} / ${goal} продаж</b></div>
  <div class="bar"><div style="width:${Math.min(100,sales/goal*100)}%"></div></div></div>`+
  button('expand',stage===1?'Открыть магазин':'Открыть сеть','gold',sales<goal?'disabled':''):'<b>Все три точки открыты!</b>')
  const g=visitor&&goods[visitor.product]
  $('customer').innerHTML=`<div class="split"><h2>Покупатель</h2><span class="badge">${g?'Ждёт':'Нет очереди'}</span></div>
- <div class="order">${icon(g?g.product:6)}<div><h2>${g?g.name+' × '+visitor.qty:'У прилавка тихо…'}</h2>
+ <div class="order">${g?productIcon(g):icon(6)}<div><h2>${g?g.name+' × '+visitor.qty:'У прилавка тихо…'}</h2>
  <p>${g?'В наличии '+g.stock+' шт. · Заказ на '+money(g.price*visitor.qty):state.visits||goods[0].stock>=2?'Пригласите следующего покупателя':'Закупите молоко в таблице ниже и пригласите покупателя'}</p></div></div>
  ${g?'<div class="row">'+button('skip','Отпустить')+button('sale','Продать за '+money(g.price*visitor.qty),'gold grow')+'</div>':button('invite','Следующий покупатель →','gold wide')}
  <div class="split turnover"><span>Выручка точки за всё время</span><b>${money(shops[shop-1].revenue)}</b></div>`
@@ -72,13 +82,17 @@ async function refresh(change=false){
    $('branch').value=shop
  }
  if(!$('end').value)$('end').value=day
- if(!$('sku').options.length)$('sku').innerHTML=options(goods.map(g=>g.name))
+ if(change||!$('sku').options.length){
+  const selected=$('sku').value
+  $('sku').innerHTML=options(goods.map(g=>g.name))
+  $('sku').value=selected||'0'
+ }
  show(tab)
 }
 function catalog(){
  const rows=state.goods.filter(g=>g.name.toLowerCase().includes($('find').value.trim().toLowerCase())&&
  (!$('availability').value||!!g.stock===($('availability').value==='yes')))
- $('products').innerHTML=rows.map(g=>`<tr><td><b class="row">${icon(g.product)} ${g.name}</b></td>
+ $('products').innerHTML=rows.map(g=>`<tr><td><b class="row">${productIcon(g)} ${g.name}</b></td>
  <td>${money(g.cost)}</td><td>${money(g.price)}</td><td><span class="badge ${g.stock?'green':''}">${g.stock} шт.</span></td>
  <td>${button('edit',g.threshold===null?'Настроить':'≤ '+g.threshold+' → '+g.next,'link','data-id='+g.product)}</td>
  <td>${button('buy','+ Закупить','','data-id='+g.product)}</td></tr>`).join('')||'<tr><td colspan="6">Товаров не найдено</td></tr>'
@@ -133,7 +147,7 @@ function show(next){
 function promptAction(action,id){
  const g=state.goods[id]
  const [title,label,value,max,ok]={
-  buy:['Закупка · '+g?.name,'Количество',10,1000000,'Закупить'],
+  buy:['Закупка · '+g?.name,'Количество',id===6?specialties[shop].lot:10,1000000,'Закупить'],
   withdraw:['Вывод владельцу','Сумма, ₽',100,1000000,'Вывести'],
   simulate:['Симуляция · seed 42','Дней (1–60)',30,60,'Запустить'],
   reset:['Сбросить прогнозы?','','',0,'Сбросить'],

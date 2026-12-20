@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
 
-from game import history, initialize, play, snapshot, transaction
+from game import SPECIAL, history, initialize, play, snapshot, transaction
 
 ROOT = Path(__file__).parent
 DATABASE = os.getenv("GAME_DB", str(ROOT / "game.db"))
@@ -28,7 +28,7 @@ class Command(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     action: str
     shop: int = Field(default=1, ge=1, le=3)
-    product: int = Field(default=0, ge=0, le=5)
+    product: int = Field(default=0, ge=0, le=SPECIAL)
     qty: int = Field(default=1, ge=1, le=1000000)
     threshold: int | None = None
 

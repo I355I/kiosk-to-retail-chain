@@ -72,6 +72,53 @@ class GameTest(unittest.TestCase):
             self.assertEqual(item(db,1,0)["stock"], 15)
             self.assertEqual(before, history(db,1,2))
 
+    def test_local_goods(self):
+        with transaction(self.path) as db:
+            play(db, "simulate", qty=3)
+            play(db, "expand")
+            play(db, "expand")
+            for shop, name, amounts in [(1,"Водка",[1]), (2,"Кофе",[1,2,1]), (3,"Мороженое",[2,3])]:
+                self.assertEqual(item(db,shop,6)["name"], name)
+                orders = []
+                play(db,"buy",shop,6,5)
+                play(db,"rule",shop,6,2,10)
+                for _ in range(10):
+                    play(db,"invite",shop)
+                    visitor = db.execute("SELECT * FROM visitors WHERE shop=?", (shop,)).fetchone()
+                    if visitor["product"] == 6:
+                        orders.append(visitor["qty"])
+                        play(db,"sale",shop)
+                    else:
+                        play(db,"skip",shop)
+                self.assertEqual(orders, amounts)
+                self.assertEqual(history(db,4,4,shop,"auto",name)["count"],len(orders))
+            play(db,"close")
+            play(db,"simulate")
+            for shop, units in [(1,4),(2,16),(3,20)]:
+                self.assertEqual(item(db,shop,6)["last_signal"],units)
+                rows = history(db,5,5,kind="sale",search=item(db,shop,6)["name"])["rows"]
+                self.assertEqual({r["shop"] for r in rows}, {shop})
+                self.assertEqual(sum(r["qty"] for r in rows), units)
+
+    def test_upgrade(self):
+        with transaction(self.path) as db:
+            play(db,"buy",qty=4)
+            play(db,"invite")
+            play(db,"rule",threshold=1,qty=3)
+            db.execute("DELETE FROM goods WHERE product=6")
+            db.execute("DROP TABLE shop_visits")
+            before = snapshot(db,1)
+        initialize(self.path)
+        with transaction(self.path) as db:
+            upgraded = snapshot(db,1)
+            self.assertEqual(upgraded["goods"].pop()["stock"],0)
+            self.assertEqual(upgraded,before)
+            play(db,"buy",product=6,qty=2)
+        initialize(self.path)
+        with transaction(self.path) as db:
+            self.assertEqual(item(db,1,6)["stock"],2)
+            self.assertEqual(history(db,1,1)["count"],2)
+
     def test_network(self):
         with transaction(self.path) as db:
             play(db,"simulate",qty=30)

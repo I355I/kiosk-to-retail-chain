@@ -9,10 +9,14 @@ const sprites=[
  ['  ssssss',' skokokk',' skkkkkk',' skokokk',' rwwwwwr',' rrwwwrr',' rryyyrr',' rrrrrrr',' sssssss'],
  ['  oooooooo  ',' oyyyyyyyyo ','oyyyyyyyyyyo','rrrrwwwwrrrr','rrwwrrwwrrww','sswwsswwssww',' kcccccccck ',' kckkkkyyck ',' kcccccccck ',' oooooooooo ',' orrrwwrrro ',' oooooooooo '],
  ['  gggggg  ',' gwwwwwwg ','ggwwggwwgg','gwwgyygwwg','ggwwggwwgg',' gwwwwwwg ','  gggggg  '],
- ['   oooo   ','  oyyyyo  ',' oywwyyyo ','oywwyyyyyo','oyyyoyyyyo','oyyyoyyyyo',' oyyyyyyo ','  oooooo  ']
+ ['   oooo   ','  oyyyyo  ',' oywwyyyo ','oywwyyyyyo','oyyyoyyyyo','oyyyoyyyyo',' oyyyyyyo ','  oooooo  '],
+ // Frosted bottle, takeaway cup and strawberry cone.
+ ['   rrr   ','   wcb   ','   wcb   ','  wwccb  ',' wwwwccb ',' wbbbbbb ',' wwwrwww ',' wwrwrww ',' wbbbbbb ',' wwccccb ',' cccccbb '],
+ ['   w  w   ','  w  w    ',' kkkkkkkk ','wwwwwwwwww',' wwwwwwww ',' oooooooo ','  okkkoo  ','  okykoo  ','  ookkoo  ','  wwwwww  ','   wwww   '],
+ ['    rr    ','   pppp   ','  pwwppp  ',' pwwpppps ',' ppppppps ',' wwwwwwww ','  yoyoyo  ','  oyoyo   ','   yoy    ','   oyo    ','    y     ']
 ]
 function sprite(ctx,id,x,y,n=1){
- const palette={b:'#478ace',w:white,c:'#91d6ee',o:'#c7752f',y:gold,r:red,s:shade,k:'#653339',g:'#449666'}
+ const palette={b:'#478ace',w:white,c:'#91d6ee',o:'#c7752f',y:gold,r:red,s:shade,k:'#653339',g:'#449666',p:'#ff91b6'}
  const pixels=[]
  sprites[id].forEach((line,j)=>[...line].forEach((p,i)=>{
    if(p!=' ') pixels.push([x+i*n,y+j*n,palette[p]])
@@ -20,7 +24,7 @@ function sprite(ctx,id,x,y,n=1){
  for(const [a,b] of pixels){ctx.fillStyle=ink;ctx.fillRect(a-1,b-1,n+2,n+2)}
  for(const [a,b,c] of pixels){ctx.fillStyle=c;ctx.fillRect(a,b,n,n)}
 }
-function drawStreet(shop,waiting,visitorStyle){
+function drawStreet(shop,waiting,visitorStyle,signatureIcon){
  const c=document.querySelector('#street').getContext('2d')
  function r(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
  function box(x,y,w,h,color){r(x,y,w,h,ink);r(x+1,y+1,w-2,h-2,color)}
@@ -216,8 +220,6 @@ function drawStreet(shop,waiting,visitorStyle){
    for(let i=0;i<4;i++)sprite(c,k?2:1,x+i*5,91-i%2*3)
    box(x-2,98,25,13,'#c37a45');r(x,101,21,1,'#743d32');r(x,105,21,1,'#743d32')
   }
-  box(203,85,19,24,'#c57939');box(205,87,15,18,'#304f4c')
-  sprite(c,0,208,89);r(208,101,9,1,white)
  }else if(shop===2){
   for(let x=91;x<193;x+=12)r(x,87,6,13,'#34a59c')
   box(177,70,13,9,ink);r(179,72,9,4,'#70f6e5')
@@ -228,6 +230,10 @@ function drawStreet(shop,waiting,visitorStyle){
    for(let j=0;j<5;j++)r(x-9+j*4,89+j%2*4,3,3,j%2?white:gold)
   }
  }
+ // A pavement sign advertises the local item in each scene.
+ const x=shop===2?233:shop===3?230:201
+ box(x,81,22,28,shop===2?paint:'#c57939');box(x+2,83,18,22,'#30404c')
+ sprite(c,signatureIcon,x+6,86);r(x+5,101,12,1,gold)
  box(101,9,79,23,paint);r(104,11,73,1,'#ffffff77')
  const sign=document.querySelector('#sign')
  sign.dataset.shop=shop
