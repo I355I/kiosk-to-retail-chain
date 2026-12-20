@@ -26,7 +26,24 @@ header button:hover:enabled{color:var(--ink)}
 .metric{gap:7px}
 .metric+ .metric{border-left:2px solid #d5cdb6;padding-left:22px}
 .metric canvas{width:42px}
-.day{margin-left:auto;font-size:21px}
+.day{margin-left:auto;display:flex;align-items:center;gap:18px;font-size:19px}
+.day button,.weather{font:700 15px "Segoe UI",sans-serif;letter-spacing:0}
+.day small{margin-top:4px}
+.weather{border-left:2px solid #d5cdb6;padding-left:16px}
+#special.boosted{background:#dcf4d8}
+#special.boosted small{color:#17643e;font-weight:700}
+.scene[data-sky=rain]::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='73' height='83'%3E%3Cpath d='M9 2l-3 10M53 34l-2 7M23 63l-2 8' stroke='%23d9f6ff' stroke-width='2' opacity='.64'/%3E%3C/svg%3E");
+ animation:rain .65s linear infinite
+}
+@keyframes rain{to{background-position:-73px 249px}}
+@media(prefers-reduced-motion:reduce){.scene[data-sky=rain]::after{animation:none}}
+#location,#sign{z-index:1}
+@media(max-width:1100px){
+ #metrics{flex-wrap:wrap;gap:14px}
+ .day{width:100%;justify-content:space-between;border-top:1px solid #d5cdb6;padding-top:12px}
+}
 .world{display:grid;grid-template-columns:1.78fr 1fr;gap:20px}
 article,dialog,#toast{background:var(--cream);border:var(--edge);border-radius:14px;box-shadow:3px 4px var(--ink);overflow:hidden;min-width:0}
 .scene{position:relative;background:#89d9f5;container-type:inline-size}
@@ -99,7 +116,11 @@ dialog .row{justify-content:flex-end}
  header .wrap{flex-direction:column;gap:6px}
  #metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 0}
  .metric+.metric{padding:0;border:0}
- .day{margin:auto;grid-area:2/1}
+ #metrics>button{grid-column:1/-1}
+ .day{margin:auto;grid-column:1/-1;gap:6px;flex-wrap:wrap;font-size:16px}
+ .day button{flex:auto;font-size:14px}
+ .weather{padding-left:8px;font-size:14px}
+ .day small{font-size:12px}
  .metric canvas{width:31px}
  h1{font-size:22px}
  #location{top:5px;left:5px}

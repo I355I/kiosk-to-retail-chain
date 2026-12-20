@@ -24,16 +24,41 @@ function sprite(ctx,id,x,y,n=1){
  for(const [a,b] of pixels){ctx.fillStyle=ink;ctx.fillRect(a-1,b-1,n+2,n+2)}
  for(const [a,b,c] of pixels){ctx.fillStyle=c;ctx.fillRect(a,b,n,n)}
 }
-function drawStreet(shop,waiting,visitorStyle,signatureIcon){
+function drawStreet(shop,waiting,visitorStyle,signatureIcon,conditions){
  const c=document.querySelector('#street').getContext('2d')
+ const {phase,sky}=conditions
+ const dusk=phase===2, wet=sky==='rain', overcast=wet||sky==='cloud'
+ document.querySelector('.scene').dataset.sky=sky
  function r(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
  function box(x,y,w,h,color){r(x,y,w,h,ink);r(x+1,y+1,w-2,h-2,color)}
  function cloud(x,y){
-  for(const [dx,dy,w,h] of [[0,0,42,4],[5,-4,30,6],[12,-8,18,6],[16,-11,11,5]])r(x+dx,y+dy,w,h,'#fffced')
+  for(const [dx,dy,w,h] of [[0,0,42,4],[5,-4,30,6],[12,-8,18,6],[16,-11,11,5]])
+   r(x+dx,y+dy,w,h,wet?'#899ab5':dusk?'#b984ae':'#fffced')
  }
- r(0,0,320,128,'#89d9f5')
- r(0,41,320,45,'#a9e7fa')
- cloud(39,30);cloud(205,19);cloud(254,39);cloud(87,13)
+ function disc(x,y,size,color){
+  for(let i=-size;i<=size;i++){
+   const w=Math.round(Math.sqrt(size*size-i*i))
+   r(x-w,y+i,2*w+1,1,color)
+  }
+ }
+ const colors=dusk?['#413f81','#825b9b','#fa947e']:
+   wet?['#63769a','#8ca3b8','#a6bace']:sky==='cloud'?['#95b3c9','#bad1da','#d6dfe1']:
+   sky==='heat'?['#58c9ee','#a9e5e9','#ffde94']:
+   phase===0?['#82cffa','#ffd6ab','#fff2bc']:['#63c5ef','#89d9f5','#a9e7fa']
+ const gradient=c.createLinearGradient(0,0,0,58)
+ colors.forEach((v,i)=>gradient.addColorStop(i/2,v))
+ r(0,0,320,128,gradient)
+ if(dusk){
+  for(let i=0;i<32;i++)r(i*71%320,i*17%27,1,1,white)
+  disc(207,14,9,white);disc(211,11,8,'#5e498a')
+ }else if(!overcast){
+  const y=phase===0?19:13, size=sky==='heat'?11:8
+  disc(204,y,size+5,'#fff0a655');disc(204,y,size+2,gold);disc(204,y,size,'#fff9c3')
+  for(const [dx,dy] of [[-18,0],[18,0],[0,17],[-13,-12],[13,-12],[-13,12],[13,12]])
+   r(203+dx,y+dy,3,3,'#fff3a7')
+ }
+ cloud(39,30);cloud(224,23);cloud(254,39);cloud(68,13)
+ if(overcast)for(let i=0;i<10;i++)cloud(i*34-12,9+i*11%21)
  for(let i=0;i<19;i++){
   const x=i*18-4,y=39+(i*31)%27
   r(x,y,16,45,'#83bed8');r(x+2,y-2,9,2,'#83bed8')
@@ -76,7 +101,7 @@ function drawStreet(shop,waiting,visitorStyle,signatureIcon){
    for(let h=y+5;h<80;h+=17){
     for(let j=0;j<4;j++){
      const a=x+5+j*15
-     r(a,h,10,11,'#fff0c8');r(a+1,h+1,8,9,'#6896b8')
+     r(a,h,10,11,'#fff0c8');r(a+1,h+1,8,9,dusk&&(j+i+h)%3?gold:'#6896b8')
      r(a+5,h+1,1,9,white);r(a+1,h+1,3,3,'#a4deec')
      if(j===1){r(a-2,h+6,14,6,'#a35550');r(a-1,h+6,12,4,'#e27755')}
     }
@@ -96,13 +121,12 @@ function drawStreet(shop,waiting,visitorStyle,signatureIcon){
   box(262,103,10,9,red);r(263,106,8,2,white)
  }
  function downtown(){
-  r(0,0,320,94,'#f9b083');r(0,40,320,32,'#ffce94')
   for(let i=0;i<12;i++){
-   const x=i*29-4,y=6+(i*17)%40
+   const x=i*29-4,y=i===7?39:6+(i*17)%40
    r(x,y,28,90,'#575783');r(x,y,21,90,'#7876a1')
    r(x+5,y-4,9,4,'#575783');r(x+10,y-9,1,5,ink)
    for(let j=0;j<4;j++)for(let h=y+4;h<78;h+=8)
-    r(x+2+j*5,h,3,5,(h+j)%3?'#a1a1c4':'#ffdf89')
+    r(x+2+j*5,h,3,5,(h+j)%3?(dusk?'#ffde87':'#a1a1c4'):'#ffdf89')
   }
   r(0,78,320,21,'#454761')
   for(let x=0;x<320;x+=24)r(x,89,13,2,white)
@@ -123,6 +147,25 @@ function drawStreet(shop,waiting,visitorStyle,signatureIcon){
  if(shop===1)courtyard()
  else if(shop===2)downtown()
  else park()
+
+ // Shade the street separately so the counter remains lit.
+ if(dusk)r(0,0,320,128,'#24165766')
+ else if(phase===0)r(0,0,320,128,'#ffac641c')
+ if(wet||sky==='cloud')r(0,0,320,128,wet?'#263e6666':'#56648133')
+ if(sky==='heat')r(0,0,320,128,'#ffab3022')
+ if(dusk||wet){
+  const lights=[[],[[250,36],[40,48]],[[263,82],[307,82]],[[279,52]]][shop]
+  for(const [x,y] of lights){
+   disc(x,y,13,'#ffbc3922');disc(x,y,7,'#ffde6844')
+   if(shop!==1)r(x-2,y-2,4,4,white)
+  }
+ }
+ if(wet){
+  for(const [x,y] of [[7,109],[46,120],[247,115],[286,104],[162,122]]){
+   r(x,y,26,3,'#7999b9');r(x+4,y-1,15,5,'#7999b9')
+   r(x+6,y,8,1,'#daeffc');r(x+17,y+2,5,1,white)
+  }
+ }
 
  const paint=[null,'#d53934','#087570','#366442'][shop]
  const wood='#a96139'

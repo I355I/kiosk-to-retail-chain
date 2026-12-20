@@ -94,11 +94,47 @@ class GameTest(unittest.TestCase):
                 self.assertEqual(history(db,4,4,shop,"auto",name)["count"],len(orders))
             play(db,"close")
             play(db,"simulate")
-            for shop, units in [(1,4),(2,16),(3,20)]:
+            for shop, units in [(1,6),(2,18),(3,44)]:
                 self.assertEqual(item(db,shop,6)["last_signal"],units)
                 rows = history(db,5,5,kind="sale",search=item(db,shop,6)["name"])["rows"]
                 self.assertEqual({r["shop"] for r in rows}, {shop})
                 self.assertEqual(sum(r["qty"] for r in rows), units)
+
+    def test_clock_and_weather(self):
+        with transaction(self.path) as db:
+            play(db,"simulate",qty=5)
+            play(db,"expand")
+            play(db,"expand")
+            def cycle(shop):
+                count = 0
+                for _ in range(10):
+                    play(db,"invite",shop)
+                    count += db.execute("SELECT product FROM visitors").fetchone()[0] == 6
+                    play(db,"skip",shop)
+                return count
+            self.assertEqual(cycle(2),5)
+            self.assertEqual(snapshot(db,1)["conditions"]["phase"],1)
+            self.assertEqual(cycle(2),3)
+            self.assertEqual(cycle(1),1)
+            self.assertEqual(snapshot(db,2)["conditions"]["phase"],2)
+            self.assertEqual(cycle(1),3)
+            self.assertEqual(cycle(3),2)
+            with self.assertRaises(ValueError):
+                play(db,"advance")
+            play(db,"close")
+            self.assertEqual(snapshot(db,3)["conditions"]["sky"],"heat")
+            self.assertEqual(cycle(3),5)
+            play(db,"invite",1)
+            before = snapshot(db,1)["visitor"]
+            play(db,"advance")
+        initialize(self.path)
+        with transaction(self.path) as db:
+            state = snapshot(db,1)
+            self.assertEqual(state["visitor"],before)
+            self.assertEqual(state["conditions"]["time"],"Вечер")
+            self.assertEqual(state["conditions"]["sky"],"heat")
+            play(db,"close")
+            self.assertEqual(snapshot(db,1)["conditions"]["sky"],"rain")
 
     def test_upgrade(self):
         with transaction(self.path) as db:

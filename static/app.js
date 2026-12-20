@@ -2,9 +2,9 @@ const $ = id => document.getElementById(id)
 const names = ['', 'Ларёк у дома', 'Магазин в центре', 'Точка в парке']
 const stages = ['', 'Ларёк', 'Магазин', 'Сеть']
 const specialties = {
- 1:{icon:9, hint:'1 из 10 покупателей · по 1 бутылке', lot:2},
- 2:{icon:10, hint:'3 из 10 покупателей · 1–2 стакана', lot:4},
- 3:{icon:11, hint:'2 из 10 покупателей · 2–3 порции', lot:5}
+ 1:{icon:9, hint:'вечером', lot:2},
+ 2:{icon:10, hint:'утром', lot:4},
+ 3:{icon:11, hint:'в жару', lot:5}
 }
 const productIcon = g => icon(g.product===6?specialties[g.shop].icon:g.product)
 const kinds = {buy:'Закупка', sale:'Продажа', auto:'Автозаказ', withdraw:'Вывод'}
@@ -55,15 +55,22 @@ function metric(label,value,id){
 }
 async function refresh(change=false){
  state=await api('state?shop='+shop)
- const {stage,cash,withdrawn,day,shops,visitor,goods,goal,sales}=state
+ const {stage,cash,withdrawn,day,shops,visitor,goods,goal,sales,conditions:w}=state
+ const symbols={heat:'☀',clear:w.phase===2?'☾':'☀',cloud:'☁',rain:'☂'}
+ const next=w.phase===0?'До дня':'До вечера'
  $('metrics').innerHTML=metric('Общая касса',money(cash),7)+metric('Выведено всего',money(withdrawn),8)+
- button('withdraw','Вывести')+`<div class="day">☀ &nbsp; День ${day}</div>`
+ button('withdraw','Вывести')+`<div class="day"><div>День ${day} · ${w.time}
+ <small>${w.phase===2?'До закрытия вручную':next+' · приглашений '+w.remaining}</small></div>
+ <div class="weather">${symbols[w.sky]} ${w.label} +${w.temp}°C<small>Завтра · ${w.tomorrow.toLowerCase()}</small></div>
+ ${w.phase===2?'':button('advance',w.phase===0?'К дню →':'К вечеру →')}</div>`
  $('location').innerHTML=stage===1?'<b>● &nbsp;Ларёк у дома</b>':`<select id="shop" aria-label="Текущая точка">${options(names.slice(0,stage+1)).replace('<option value="0"></option>','')}</select>`
  if($('shop'))$('shop').value=shop
  const theme=specialties[shop], special=goods[6]
- drawStreet(shop,!!visitor,Number(sessionStorage.getItem('visitor-'+shop)),theme.icon)
+ drawStreet(shop,!!visitor,Number(sessionStorage.getItem('visitor-'+shop)),theme.icon,w)
+ const boosted=w.frequency>w.base
+ $('special').classList.toggle('boosted',boosted)
  $('special').innerHTML=`${productIcon(special)}<div class="grow"><b>${special.name} · ${special.stock} шт.</b>
- <small>Только здесь · ${theme.hint}</small></div>
+ <small>${boosted?'↑ Спрос '+theme.hint+' · '+w.frequency+' из 10 вместо '+w.base:w.frequency+' из 10 покупателей · чаще '+theme.hint}</small></div>
  ${button('buy','+ Закупить · '+money(special.cost),'','data-id="6"')}`
  $('progress').innerHTML=`<div><small>Этап ${stage} из 3</small><h2>${stages[stage]}</h2></div>`+
  (goal?`<div class="grow"><div class="split"><b>До открытия ${stage===1?'магазина':'сети'}</b><b>${sales} / ${goal} продаж</b></div>

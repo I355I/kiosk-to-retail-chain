@@ -22,6 +22,7 @@ def check(browser, width, height, label):
     click = page.click
     expect(loc("#products tr")).to_have_count(7)
     expect(loc("#special")).to_contain_text("Водка")
+    expect(loc(".day")).to_contain_text("Утро")
     expect(loc("#sign")).to_have_text("ЛАРЁК")
     expect(loc(".order h2")).to_have_text("У прилавка тихо…")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -56,6 +57,7 @@ def check(browser, width, height, label):
     click("[data-cmd=expand]")
     expect(loc("#progress")).to_contain_text("Этап 2")
     expect(loc("#sign")).to_have_text("МАГАЗИН")
+    expect(loc("#special")).to_contain_text("5 из 10 вместо 3")
     expect(loc("#sku option").last).to_have_text("Кофе")
     click("#special button")
     expect(loc("#qty")).to_have_value("4")
@@ -76,12 +78,20 @@ def check(browser, width, height, label):
     expect(loc("#sign")).to_have_text("ПАРК")
     expect(loc("#sku option").last).to_have_text("Мороженое")
     expect(loc("#special")).to_contain_text("Мороженое · 0 шт.")
+    expect(loc("#special")).to_contain_text("5 из 10 вместо 2")
+    expect(loc(".weather")).to_contain_text("Жара")
+    click("[data-cmd=advance]")
+    expect(loc(".day")).to_contain_text("К вечеру")
     if label=="desktop":
         loc(".scene").screenshot(path=images / "park.png")
     click("#network button:first-child")
     expect(loc("#shop")).to_have_value("1")
     expect(loc("#sku option").last).to_have_text("Водка")
     click("[data-cmd=invite]")
+    expect(loc(".order h2")).to_have_text("Водка × 1")
+    click("[data-cmd=advance]")
+    expect(loc(".day")).to_contain_text("Вечер")
+    expect(loc("#special")).to_contain_text("3 из 10 вместо 1")
     expect(loc(".order h2")).to_have_text("Водка × 1")
     expect(loc("[data-cmd=sale]")).to_be_visible()
     click("[data-tab=ledger]")
@@ -104,6 +114,13 @@ def check(browser, width, height, label):
         click("[data-cmd=skip]")
         expect(loc("[data-cmd=invite]")).to_be_visible()
     assert len(visitors)==5
+    for day in [7,8]:
+        click("#closeDay")
+        click("#ok")
+        expect(loc(".day")).to_contain_text(f"День {day}")
+    expect(loc(".weather")).to_contain_text("Дождь")
+    if label=="desktop":
+        loc(".scene").screenshot(path=images / "rain.png")
     assert not errors, errors
     page.close()
     print(label, "OK")
