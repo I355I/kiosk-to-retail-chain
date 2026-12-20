@@ -29,9 +29,14 @@ header button:hover:enabled{color:var(--ink)}
 .day{margin-left:auto;font-size:21px}
 .world{display:grid;grid-template-columns:1.78fr 1fr;gap:20px}
 article,dialog,#toast{background:var(--cream);border:var(--edge);border-radius:14px;box-shadow:3px 4px var(--ink);overflow:hidden;min-width:0}
-.scene{position:relative;background:#89d9f5}
+.scene{position:relative;background:#89d9f5;container-type:inline-size}
+#sign{position:absolute;left:31.56%;width:24.69%;top:7%;height:17.8%;display:grid;place-items:center;color:#fff9de;font:900 4.1cqw/1 Arial,sans-serif;letter-spacing:.04em}
 #street{width:100%;border-bottom:var(--edge)}
 #location{position:absolute;left:14px;top:14px}
+@container (max-width: 580px){
+ #location{left:auto!important;right:5px;max-width:40%}
+}
+#sign[data-shop="2"]{font-size:3.55cqw}
 #location b,#location select{display:block;border:var(--edge);background:var(--cream);padding:6px 10px;border-radius:7px;font-size:14px}
 #progress{padding:16px 18px;gap:22px;font-size:14px}
 .grow{flex:1}
@@ -45,6 +50,7 @@ article,dialog,#toast{background:var(--cream);border:var(--edge);border-radius:1
 .order p{margin:4px auto;max-width:260px}
 .wide{width:100%;padding:13px;font-size:17px}
 .turnover{font-size:14px}
+.turnover b{border-bottom:2px solid currentColor;padding-bottom:2px;white-space:nowrap}
 #network:empty{display:none}
 #network{margin-top:20px}
 #network button{flex:1}

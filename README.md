@@ -2,7 +2,7 @@
 
 За прилавком вы решаете, сколько товара заказать, кого обслужить и сколько денег оставить на развитие. Один игровой день длится до нажатия «Завершить день». В любой момент без ожидающих покупателей можно передать торговлю симулятору.
 
-[Ларёк](docs/screenshots/desktop.png) · [Мобильный экран](docs/screenshots/mobile.png) · [Три точки и журнал](docs/screenshots/network.png)
+[Ларёк](docs/screenshots/desktop.png) · [Магазин в центре](docs/screenshots/center.png) · [Точка в парке](docs/screenshots/park.png) · [Мобильный экран](docs/screenshots/mobile.png) · [Три точки и журнал](docs/screenshots/network.png)
 
 ## Запуск на Windows
 

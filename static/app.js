@@ -32,6 +32,10 @@ async function act(action,params={}){
  busy=true
  try{
   const result=await api('play',{action,shop,...params})
+  if(action==='invite'){
+   const key='visitor-'+shop
+   sessionStorage.setItem(key,(Number(sessionStorage.getItem(key)??-1)+1)%5)
+  }
   if(action==='expand') shop=state.stage+1
   if(action==='simulate'||action==='close') $('end').value=''
   page=eventPage=1
@@ -50,14 +54,14 @@ async function refresh(change=false){
  button('withdraw','Вывести')+`<div class="day">☀ &nbsp; День ${day}</div>`
  $('location').innerHTML=stage===1?'<b>● &nbsp;Ларёк у дома</b>':`<select id="shop" aria-label="Текущая точка">${options(names.slice(0,stage+1)).replace('<option value="0"></option>','')}</select>`
  if($('shop'))$('shop').value=shop
- drawStreet(shop,!!visitor)
+ drawStreet(shop,!!visitor,Number(sessionStorage.getItem('visitor-'+shop)))
  $('progress').innerHTML=`<div><small>Этап ${stage} из 3</small><h2>${stages[stage]}</h2></div>`+
  (goal?`<div class="grow"><div class="split"><b>До открытия ${stage===1?'магазина':'сети'}</b><b>${sales} / ${goal} продаж</b></div>
  <div class="bar"><div style="width:${Math.min(100,sales/goal*100)}%"></div></div></div>`+
  button('expand',stage===1?'Открыть магазин':'Открыть сеть','gold',sales<goal?'disabled':''):'<b>Все три точки открыты!</b>')
  const g=visitor&&goods[visitor.product]
  $('customer').innerHTML=`<div class="split"><h2>Покупатель</h2><span class="badge">${g?'Ждёт':'Нет очереди'}</span></div>
- <div class="order">${icon(g?g.product:6)}<div><h2>${g?g.name+' × '+visitor.qty:'У прилавка тихо'}</h2>
+ <div class="order">${icon(g?g.product:6)}<div><h2>${g?g.name+' × '+visitor.qty:'У прилавка тихо…'}</h2>
  <p>${g?'В наличии '+g.stock+' шт. · Заказ на '+money(g.price*visitor.qty):state.visits||goods[0].stock>=2?'Пригласите следующего покупателя':'Закупите молоко в таблице ниже и пригласите покупателя'}</p></div></div>
  ${g?'<div class="row">'+button('skip','Отпустить')+button('sale','Продать за '+money(g.price*visitor.qty),'gold grow')+'</div>':button('invite','Следующий покупатель →','gold wide')}
  <div class="split turnover"><span>Выручка точки за всё время</span><b>${money(shops[shop-1].revenue)}</b></div>`
