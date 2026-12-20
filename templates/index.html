@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>От ларька до торговой сети</title>
+<link rel="stylesheet" href="/static/style.css">
+<header><div class="wrap">
+  <h1><canvas id="logo" width="20" height="20"></canvas>От ларька до сети</h1>
+  <div class="row"><button id="sim">▶▶ Симуляция</button><button id="closeDay">Завершить день</button></div>
+</div></header>
+<main class="wrap">
+  <section id="metrics"></section>
+  <div class="world">
+    <article><div class="scene"><canvas id="street" width="320" height="128" aria-label="Улица с торговой точкой"></canvas><div id="location"></div></div>
+      <div id="progress"></div>
+    </article>
+    <article id="customer"></article>
+  </div>
+  <section id="network"></section>
+  <nav><button data-tab="catalog">Товары</button><button data-tab="ledger">Журнал и отчёт</button><button data-tab="auto">Автозаказ</button></nav>
+  <article class="panel">
+    <section id="catalog">
+      <div class="tools"><input type="search" id="find" placeholder="Поиск товара" aria-label="Поиск товара">
+        <select id="availability" aria-label="Наличие"><option value="">Все товары</option><option value="yes">В наличии</option><option value="no">Нет в наличии</option></select>
+        <b id="totals"></b></div>
+      <div class="scroll"><table><thead><tr><th>Товар</th><th>Закупка</th><th>Продажа</th><th>Остаток</th><th>Автозаказ</th><th>Поставка</th></tr></thead><tbody id="products"></tbody></table></div>
+    </section>
+    <section id="ledger" hidden>
+      <div class="tools"><label>С дня <input id="start" type="number" min="1" value="1"></label>
+      <label>По день <input id="end" type="number" min="1"></label><select id="branch" aria-label="Точка отчёта"></select></div>
+      <p>На отчёт влияют только дни и точка. Закупки включают автозаказы.</p>
+      <div id="report"></div>
+      <div class="tools"><input type="search" id="query" placeholder="Товар в журнале" aria-label="Товар в журнале"><select id="kind" aria-label="Операция"></select></div>
+      <div id="entries"></div>
+    </section>
+    <section id="auto" hidden>
+      <div class="tools"><h2>Правило закупки</h2><select id="sku" aria-label="Товар для правила"></select></div>
+      <div id="rule"></div>
+      <h2>Журнал автоматизации</h2><div id="events"></div>
+    </section>
+  </article>
+</main>
+<dialog id="modal"><form id="form"><div id="fields"></div><div class="row"><button type="button" id="cancel">Отмена</button><button class="gold" id="ok"></button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="/static/art.js"></script>
+<script src="/static/app.js"></script>
+</html>
