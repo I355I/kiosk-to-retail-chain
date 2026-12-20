@@ -163,7 +163,9 @@ function drawStreet(shop,waiting,visitorStyle,signatureIcon,conditions){
  if(wet){
   for(const [x,y] of [[7,109],[46,120],[247,115],[286,104],[162,122]]){
    r(x,y,26,3,'#7999b9');r(x+4,y-1,15,5,'#7999b9')
-   r(x+6,y,8,1,'#daeffc');r(x+17,y+2,5,1,white)
+   if(shop!==3){
+    r(x+6,y,8,1,'#daeffc');r(x+17,y+2,5,1,white)
+   }
   }
  }
 
