@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS ledger(
  id INTEGER PRIMARY KEY, day INTEGER, shop INTEGER, kind TEXT, product INTEGER,
  qty INTEGER, price INTEGER, units INTEGER, amount INTEGER);
 CREATE INDEX IF NOT EXISTS period ON ledger(shop,day);
+CREATE TABLE IF NOT EXISTS visitors(shop INTEGER PRIMARY KEY, product INTEGER, qty INTEGER);
+CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, day INTEGER, shop INTEGER,
+ product INTEGER, stock INTEGER, threshold INTEGER, batch INTEGER, ordered INTEGER, reason TEXT);
 """
 
 
@@ -88,11 +91,10 @@ def history(db, start, end, shop=0, kind="", search="", page=1):
         where += " AND shop=?"
         args.append(shop)
     revenue, expenses, out, delta = db.execute("""
-        SELECT total_amount, costs, taken, change FROM (
         SELECT coalesce(sum(amount) FILTER(WHERE kind='sale'),0) total_amount,
                coalesce(-sum(amount) FILTER(WHERE kind IN ('buy','auto')),0) costs,
                coalesce(-sum(amount) FILTER(WHERE kind='withdraw'),0) taken,
-               coalesce(sum(amount),0) change""" + where + ")", args).fetchone()
+               coalesce(sum(amount),0) change""" + where, args).fetchone()
     if kind:
         where += " AND kind=?"
         args.append(kind)
@@ -105,3 +107,149 @@ def history(db, start, end, shop=0, kind="", search="", page=1):
                       [*args, (page-1)*20])
     return dict(revenue=revenue, expenses=expenses, result=revenue-expenses,
                 withdrawn=out, delta=delta, count=count, rows=list(map(dict, rows)))
+
+
+GOALS = {1: 2, 2: 5}
+
+
+def next_batch(row):
+    return min(100, max(1, round(row["batch"] * row["estimate"] / 2)))
+
+
+def request(db, shop, product, qty):
+    db.execute("INSERT INTO visitors VALUES(?,?,?)", (shop, product, qty))
+    db.execute("UPDATE goods SET signal=signal+? WHERE shop=? AND product=?", (qty, shop, product))
+
+
+def serve(db, shop):
+    visitor = db.execute("SELECT * FROM visitors WHERE shop=?", (shop,)).fetchone()
+    if not visitor:
+        raise ValueError("Сначала пригласите покупателя")
+    _, product, qty = visitor
+    income = post(db, shop, "sale", product, qty)
+    db.execute("DELETE FROM visitors WHERE shop=?", (shop,))
+    row = item(db, shop, product)
+    message = f'{row["name"]} × {qty} · продажа +{income} ₽'
+    stock, threshold = row["stock"], row["threshold"]
+    if threshold is None or stock > threshold:
+        return message
+    batch = next_batch(row)
+    state = business(db)
+    if state["cash"] < batch * row["cost"]:
+        reason = f'Пропуск, нужно {batch * row["cost"]} ₽, есть {state["cash"]} ₽'
+        ordered = 0
+    else:
+        expense = post(db, shop, "auto", product, batch)
+        ordered = batch
+        reason = f"Заказано {batch} шт. ({expense} ₽)"
+    db.execute("""INSERT INTO events(day,shop,product,stock,threshold,batch,ordered,reason)
+                  VALUES(?,?,?,?,?,?,?,?)""",
+               (state["day"], shop, product, stock, threshold, batch, ordered, reason))
+    return f"{message} · Автозаказ. {reason}. Остаток {stock+ordered}"
+
+
+def close_day(db):
+    db.execute("""UPDATE goods SET previous=estimate, last_signal=signal,
+                  estimate=round((estimate+signal)/2, 2), signal=0""")
+    db.execute("DELETE FROM visitors")
+    db.execute("UPDATE business SET day=day+1")
+
+
+def sale_count(db):
+    return db.execute("SELECT count(*) FROM ledger WHERE kind='sale'").fetchone()[0]
+
+
+def simulate(db, days):
+    import random
+
+    if not 1 <= days <= 60:
+        raise ValueError("Выберите от 1 до 60 дней")
+    if db.execute("SELECT 1 FROM visitors").fetchone():
+        raise ValueError("Сначала обслужите или отпустите покупателей на всех точках")
+    rng = random.Random(42)
+    before = business(db)
+    first = db.execute("SELECT coalesce(max(id),0) FROM ledger").fetchone()[0]
+    missed = sold = 0
+    for i in range(days):
+        for shop in range(1, before["stage"] + 1):
+            for j in range(40):
+                product = 0 if j < (2 if i < 3 else 20) else rng.randrange(1, len(CATALOG))
+                qty = rng.randint(1, 3)
+                request(db, shop, product, qty)
+                goods = item(db, shop, product)
+                if goods["stock"] < qty:
+                    batch = min(8, business(db)["cash"] // goods["cost"])
+                    if batch + goods["stock"] < qty:
+                        missed += 1
+                        db.execute("DELETE FROM visitors WHERE shop=?", (shop,))
+                        continue
+                    post(db, shop, "buy", product, batch)
+                serve(db, shop)
+                sold += 1
+            db.execute("UPDATE business SET visits=visits+40")
+        close_day(db)
+    after = business(db)
+    count = db.execute("SELECT count(*) FROM ledger WHERE id>?", (first,)).fetchone()[0]
+    return (f'Дни {before["day"]}–{after["day"]-1} завершены. Операций {count}, '
+            f'продаж {sold}, отказов {missed}. Касса {after["cash"]-before["cash"]:+} ₽')
+
+
+def play(db, action, shop=1, product=0, qty=1, threshold=None):
+    state = business(db)
+    goods = item(db, shop, product)
+    if action == "buy":
+        amount = post(db, shop, "buy", product, qty)
+        return f'{goods["name"]} +{qty} шт. · {amount} ₽ · остаток {goods["stock"]+qty}'
+    if action == "withdraw":
+        post(db, shop, action, None, qty)
+        return f"Владелец получил {qty} ₽"
+    if action == "invite":
+        if db.execute("SELECT 1 FROM visitors WHERE shop=?", (shop,)).fetchone():
+            raise ValueError("Покупатель уже ждёт")
+        number = state["visits"]
+        request(db, shop, (0,0,1,2,0,3,4,5)[number % 8], (2,1,1)[number % 3])
+        db.execute("UPDATE business SET visits=visits+1")
+        return "Покупатель у прилавка"
+    if action == "sale":
+        return serve(db, shop)
+    if action == "skip":
+        db.execute("DELETE FROM visitors WHERE shop=?", (shop,))
+        return "Покупатель ушёл. Запрос учтён в спросе"
+    if action == "close":
+        close_day(db)
+        return f'День {state["day"]} закрыт. Прогнозы обновлены'
+    if action == "expand":
+        stage = state["stage"]
+        if stage == 3 or sale_count(db) < GOALS[stage]:
+            raise ValueError("Расширение недоступно")
+        open_shop(db, stage+1)
+        db.execute("UPDATE business SET stage=stage+1")
+        return "Открыт магазин в центре!" if stage == 1 else "Сеть открыта! Добавлена точка в парке"
+    if action == "rule":
+        if not 1 <= qty <= 100 or (threshold is not None and not 0 <= threshold <= 10000):
+            raise ValueError("Партия 1–100, порог 0–10 000")
+        db.execute("UPDATE goods SET threshold=?, batch=? WHERE shop=? AND product=?",
+                   (threshold, qty, shop, product))
+        return "Правило сохранено"
+    if action == "reset":
+        db.execute("UPDATE goods SET estimate=2, previous=NULL, last_signal=NULL")
+        return "Оценки всех точек сброшены. Сегодняшние запросы сохранены"
+    if action == "simulate":
+        return simulate(db, qty)
+    raise ValueError("Неизвестное действие")
+
+
+def snapshot(db, shop):
+    state = dict(business(db))
+    item(db, shop, 0)
+    state.update(sales=sale_count(db), goal=GOALS.get(state["stage"]),
+                 withdrawn=history(db, 1, state["day"], kind="withdraw")["withdrawn"])
+    state["goods"] = [dict(g, next=next_batch(g)) for g in db.execute(
+        "SELECT * FROM goods WHERE shop=? ORDER BY product", (shop,))]
+    visitor = db.execute("SELECT * FROM visitors WHERE shop=?", (shop,)).fetchone()
+    state["visitor"] = dict(visitor) if visitor else None
+    state["shops"] = list(map(dict, db.execute("""
+        SELECT shop, sum(stock) stock, sum(stock) FILTER(WHERE product=0) milk,
+        (SELECT coalesce(sum(amount),0) FROM ledger l WHERE l.shop=g.shop AND kind='sale') revenue
+        FROM goods g GROUP BY shop ORDER BY shop""")))
+    return state
